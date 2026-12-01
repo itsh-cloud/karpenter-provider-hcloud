@@ -429,6 +429,8 @@ func TestDeleteAfterAFailedJoinSkipsTheLocation(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			cp, servers := newTestProvider(t)
+			now := testNow
+			cp.unavailable = instancetype.NewUnavailableWithOptions(instancetype.DefaultUnavailableTTL, func() time.Time { return now })
 			cp.catalog = &fakeCatalog{snapshot: &catalog.Snapshot{ServerTypes: []hcloudapi.ServerType{
 				{Name: "cx43", Locations: []hcloudapi.ServerTypeLocation{{Location: "fsn1"}, {Location: "nbg1"}}},
 				{Name: "cx53", Locations: []hcloudapi.ServerTypeLocation{{Location: "fsn1"}}},
@@ -456,6 +458,20 @@ func TestDeleteAfterAFailedJoinSkipsTheLocation(t *testing.T) {
 			}
 			if cp.unavailable.Has("cx43", "nbg1") {
 				t.Error("a failed join in fsn1 skipped nbg1")
+			}
+			if !tc.wantSkipped {
+				return
+			}
+			if code, _ := cp.unavailable.Code("cx53", "fsn1"); code != instancetype.CodeRegistrationTimeout {
+				t.Errorf("Code() = %q, want %q", code, instancetype.CodeRegistrationTimeout)
+			}
+			now = testNow.Add(instancetype.RegistrationFailureTTL - time.Minute)
+			if !cp.unavailable.Has("cx43", "fsn1") {
+				t.Error("the skip ended before RegistrationFailureTTL")
+			}
+			now = testNow.Add(instancetype.RegistrationFailureTTL)
+			if cp.unavailable.Has("cx43", "fsn1") {
+				t.Error("the skip outlived RegistrationFailureTTL")
 			}
 		})
 	}
