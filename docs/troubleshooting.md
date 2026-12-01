@@ -100,6 +100,16 @@ A transient API failure deliberately leaves conditions **untouched** rather than
 `Unknown` with a `...Unreachable` reason means the API has never been reachable for that
 resource.
 
+## Servers launch but never join
+
+Core deletes a NodeClaim whose node has not registered 15 minutes after launch. The provider
+then suppresses every server type in that location for 30 minutes, visible as
+`karpenter_hcloud_offering_unavailable{code="registration_timeout"}`, so the next node launches
+in another location or NodePool. The server is deleted with its boot log, so the cause has to
+be caught on the next attempt: watch for a NodeClaim at `Launched=True` and
+`Registered=Unknown`, and read the boot output on the server's Hetzner console before the 15
+minutes run out.
+
 ## Servers exist in Hetzner with no NodeClaim
 
 The provider garbage-collects these, but not immediately and not unconditionally:
@@ -117,7 +127,7 @@ means creates are succeeding at Hetzner and failing to be recorded.
 ## Useful metrics
 
 ```
-karpenter_hcloud_offering_unavailable          # pairs suppressed after a real capacity failure
+karpenter_hcloud_offering_unavailable          # pairs suppressed after a capacity failure or a failed join
 karpenter_hcloud_offering_published_available  # what Hetzner CLAIMS about the same pairs
 karpenter_hcloud_launch_failures_total         # by server type, location and error class
 karpenter_hcloud_launch_duration_seconds       # includes fall-through, so the slow case is visible

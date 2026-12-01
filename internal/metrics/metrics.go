@@ -45,7 +45,7 @@ var (
 	}, []string{"server_type", "location", "result"})
 
 	// OfferingUnavailable is 1 while a (server type, location) pair is
-	// suppressed by an observed capacity failure.
+	// suppressed by an observed capacity failure or a server that never joined.
 	//
 	// The label is LOCATION, not datacenter: this provider orders by location,
 	// the suppression cache is keyed that way, and Hetzner's datacenter API is
@@ -54,7 +54,7 @@ var (
 		Namespace: namespace,
 		Subsystem: subsystem,
 		Name:      "offering_unavailable",
-		Help:      "1 while a (server type, location) pair is suppressed after an observed capacity failure.",
+		Help:      "1 while a (server type, location) pair is suppressed after an observed capacity failure or a server that never joined.",
 	}, []string{"server_type", "location", "code"})
 
 	// OfferingAvailabilityFlag is what Hetzner PUBLISHES about a pair, exported

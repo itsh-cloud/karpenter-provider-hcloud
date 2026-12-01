@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/awslabs/operatorpkg/status"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
@@ -408,5 +409,54 @@ func TestLaunchedNodeClaimCarriesTheZoneTheCCMWillWrite(t *testing.T) {
 	}
 	if got := out.Labels[corev1.LabelTopologyRegion]; got != "nbg1" {
 		t.Errorf("region label = %q, want nbg1", got)
+	}
+}
+
+// TestDeleteAfterAFailedJoinSkipsTheLocation: core deletes a NodeClaim whose
+// node never registered, and without a suppression the next pass launches into
+// the same location again.
+func TestDeleteAfterAFailedJoinSkipsTheLocation(t *testing.T) {
+	cases := []struct {
+		name        string
+		registered  metav1.ConditionStatus
+		age         time.Duration
+		wantSkipped bool
+	}{
+		{"never registered within the timeout", metav1.ConditionUnknown, registrationTimeout, true},
+		{"registered", metav1.ConditionTrue, time.Hour, false},
+		{"deleted inside the timeout", metav1.ConditionUnknown, 10 * time.Minute, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cp, servers := newTestProvider(t)
+			cp.catalog = &fakeCatalog{snapshot: &catalog.Snapshot{ServerTypes: []hcloudapi.ServerType{
+				{Name: "cx43", Locations: []hcloudapi.ServerTypeLocation{{Location: "fsn1"}, {Location: "nbg1"}}},
+				{Name: "cx53", Locations: []hcloudapi.ServerTypeLocation{{Location: "fsn1"}}},
+			}}}
+			servers.byID[7] = &hcloudapi.Server{ID: 7, Labels: map[string]string{hcloudapi.LabelManagedBy: testCluster}}
+			claim := &karpv1.NodeClaim{
+				ObjectMeta: metav1.ObjectMeta{Name: "n1", Labels: map[string]string{
+					corev1.LabelTopologyRegion:     "fsn1",
+					corev1.LabelInstanceTypeStable: "cx43",
+				}},
+				Status: karpv1.NodeClaimStatus{ProviderID: "hcloud://7", Conditions: []status.Condition{{
+					Type:               karpv1.ConditionTypeRegistered,
+					Status:             tc.registered,
+					LastTransitionTime: metav1.NewTime(testNow.Add(-tc.age)),
+				}}},
+			}
+
+			if err := cp.Delete(context.Background(), claim); err != nil {
+				t.Fatalf("Delete: %v", err)
+			}
+			for _, serverType := range []string{"cx43", "cx53"} {
+				if got := cp.unavailable.Has(serverType, "fsn1"); got != tc.wantSkipped {
+					t.Errorf("%s in fsn1 skipped = %v, want %v", serverType, got, tc.wantSkipped)
+				}
+			}
+			if cp.unavailable.Has("cx43", "nbg1") {
+				t.Error("a failed join in fsn1 skipped nbg1")
+			}
+		})
 	}
 }

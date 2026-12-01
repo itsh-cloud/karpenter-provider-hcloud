@@ -15,6 +15,15 @@ import (
 // longer, because noticing promptly when stock returns is the point.
 const DefaultUnavailableTTL = 5 * time.Minute
 
+// RegistrationFailureTTL is how long a server that never joined the cluster
+// suppresses its location. Another attempt there costs core's 15-minute
+// registration timeout rather than one failed create, so this spans two.
+const RegistrationFailureTTL = 30 * time.Minute
+
+// CodeRegistrationTimeout is the suppression code for a server that never
+// joined, named after core's registration_timeout disruption reason.
+const CodeRegistrationTimeout = "registration_timeout"
+
 // Unavailable records (server type, location) pairs that recently failed to
 // provision, so the next scheduling pass skips them instead of re-attempting
 // the same doomed combination.
@@ -65,9 +74,21 @@ func NewUnavailableWithOptions(ttl time.Duration, now func() time.Time) *Unavail
 // suppressing offerings because of it converts a slowdown into a
 // self-inflicted capacity outage.
 func (u *Unavailable) Mark(serverType, location, code string) {
+	u.MarkFor(serverType, location, code, u.ttl)
+}
+
+// MarkFor suppresses one pair for ttl. It never shortens a suppression that
+// already runs longer, so a five-minute capacity mark cannot end a
+// registration failure's thirty minutes early.
+func (u *Unavailable) MarkFor(serverType, location, code string, ttl time.Duration) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	u.items[key{serverType, location}] = entry{until: u.now().Add(u.ttl), code: code}
+	k := key{serverType, location}
+	until := u.now().Add(ttl)
+	if e, ok := u.items[k]; ok && e.until.After(until) {
+		return
+	}
+	u.items[k] = entry{until: until, code: code}
 }
 
 // MarkLocation suppresses every recorded type in a location, and is the

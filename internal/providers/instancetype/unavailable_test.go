@@ -168,3 +168,19 @@ func TestLenAgreesWithSnapshot(t *testing.T) {
 		t.Errorf("after expiry Len() = %d, Snapshot() has %d", u.Len(), len(u.Snapshot()))
 	}
 }
+
+func TestMarkForNeverShortens(t *testing.T) {
+	now := time.Date(2026, 8, 16, 12, 0, 0, 0, time.UTC)
+	u := NewUnavailableWithOptions(5*time.Minute, fixedClock(&now))
+
+	u.MarkFor("cx43", "fsn1", CodeRegistrationTimeout, 30*time.Minute)
+	u.Mark("cx43", "fsn1", "resource_unavailable")
+
+	now = now.Add(10 * time.Minute)
+	if !u.Has("cx43", "fsn1") {
+		t.Error("a five-minute capacity mark ended a thirty-minute suppression early")
+	}
+	if code, _ := u.Code("cx43", "fsn1"); code != CodeRegistrationTimeout {
+		t.Errorf("Code() = %q, want the cause of the longer suppression", code)
+	}
+}

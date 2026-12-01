@@ -7,6 +7,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- A server that never joins the cluster no longer sends the next node to the same location.
+  When core deletes its NodeClaim after the 15-minute registration timeout, every server type in
+  that location is suppressed for 30 minutes, so the next node launches in another location or
+  NodePool.
+
 ## [0.4.0] - 2026-10-19
 
 ### Added

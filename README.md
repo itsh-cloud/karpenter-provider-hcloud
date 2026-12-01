@@ -21,7 +21,8 @@ build a Hetzner node.
 - **Price-ordered capacity fall-through.** A create walks the candidates cheapest first. A
   stockout on one (type, location) pair falls through to the next and suppresses that pair
   for five minutes, so the next pass skips it. Rate limiting is never mistaken for a
-  stockout.
+  stockout. A server that never joins the cluster suppresses every type in its location for
+  thirty minutes, so the next node goes to another location or NodePool.
 - **Replace-consolidation** with a price and zone on every offering, so Karpenter can
   price a running node and find the cheaper replacement. Hetzner server types go out of stock
   in a location for days at a time, so a node launched on a pricier fallback type can be

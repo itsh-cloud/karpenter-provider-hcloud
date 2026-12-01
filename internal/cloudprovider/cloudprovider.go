@@ -13,6 +13,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/clock"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/log"
 	karpv1 "sigs.k8s.io/karpenter/pkg/apis/v1"
 	"sigs.k8s.io/karpenter/pkg/cloudprovider"
 
@@ -183,12 +184,47 @@ func (c *CloudProvider) Delete(ctx context.Context, nodeClaim *karpv1.NodeClaim)
 	err := c.instances.Delete(ctx, nodeClaim.Status.ProviderID)
 	switch {
 	case err == nil:
+		// Only on the call that removed the server: core calls again until
+		// not-found, and the location needs suppressing once.
+		c.suppressLocationIfNeverJoined(ctx, nodeClaim)
 		return nil
 	case hcloudapi.IsNotFound(err):
 		return cloudprovider.NewNodeClaimNotFoundError(err)
 	default:
 		return err
 	}
+}
+
+// registrationTimeout is core's hardcoded wait for a launched node to register
+// (pkg/controllers/nodeclaim/lifecycle/liveness.go), after which it deletes the
+// NodeClaim.
+const registrationTimeout = 15 * time.Minute
+
+// suppressLocationIfNeverJoined skips every server type in the location of a
+// server that was launched but never registered.
+//
+// A server that never joins raises no capacity error, so without this the
+// next node can land in the same location and wait out another 15 minutes.
+// Every type is skipped, not just this one, because a boot or network fault
+// in a location hits them all and the cause is not visible from here.
+func (c *CloudProvider) suppressLocationIfNeverJoined(ctx context.Context, nodeClaim *karpv1.NodeClaim) {
+	registered := nodeClaim.StatusConditions().Get(karpv1.ConditionTypeRegistered)
+	if registered == nil || registered.IsTrue() || c.clock.Since(registered.LastTransitionTime.Time) < registrationTimeout {
+		return
+	}
+	location := nodeClaim.Labels[corev1.LabelTopologyRegion]
+	snapshot := c.catalog.Get()
+	if location == "" || snapshot == nil {
+		return
+	}
+	for _, st := range snapshot.ServerTypes {
+		if lo.ContainsBy(st.Locations, func(l hcloudapi.ServerTypeLocation) bool { return l.Location == location }) {
+			c.unavailable.MarkFor(st.Name, location, instancetype.CodeRegistrationTimeout, instancetype.RegistrationFailureTTL)
+		}
+	}
+	log.FromContext(ctx).Info("server never joined the cluster, skipping its location",
+		"location", location, "serverType", nodeClaim.Labels[corev1.LabelInstanceTypeStable],
+		"duration", instancetype.RegistrationFailureTTL)
 }
 
 // Get returns the NodeClaim backing a provider id.
