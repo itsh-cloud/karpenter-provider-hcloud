@@ -105,7 +105,8 @@ resource.
 Core deletes a NodeClaim whose node has not registered within 15 minutes. The provider
 then suppresses every server type in that location for 30 minutes, visible as
 `karpenter_hcloud_offering_unavailable{code="registration_timeout"}`, so the next node launches
-in another location or NodePool. The server is deleted with its boot log, so the cause has to
+in another location or NodePool. A NodePool limited to that location launches nothing until
+the suppression ends. The server is deleted with its boot log, so the cause has to
 be caught on the next attempt: watch for a NodeClaim at `Launched=True` and
 `Registered=Unknown`, and read the boot output on the server's Hetzner console before the 15
 minutes run out.
