@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-24
+
 ### Added
 
 - A NodePool can declare the startup taint `karpenter.itsh.dev/csi-not-ready`, which keeps pods
@@ -190,7 +192,8 @@ and a real Hetzner project.
 - Debian, kubeadm and containerd only.
 - Node repair is implemented but inert unless the `NodeRepair` feature gate is enabled.
 
-[Unreleased]: https://github.com/itsh-cloud/karpenter-provider-hcloud/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/itsh-cloud/karpenter-provider-hcloud/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/itsh-cloud/karpenter-provider-hcloud/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/itsh-cloud/karpenter-provider-hcloud/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/itsh-cloud/karpenter-provider-hcloud/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/itsh-cloud/karpenter-provider-hcloud/compare/v0.3.1...v0.3.2
