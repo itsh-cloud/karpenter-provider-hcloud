@@ -41,6 +41,14 @@ const (
 	LabelCSILocation = "csi.hetzner.cloud/location"
 )
 
+// TaintCSINotReady is a startup taint a NodePool declares to keep pods off a
+// new node until the Hetzner CSI driver has registered there. The provider only
+// ever removes it.
+const TaintCSINotReady = Group + "/csi-not-ready"
+
+// CSIDriver is the Hetzner CSI driver's name, as a node's CSINode lists it.
+const CSIDriver = "csi.hetzner.cloud"
+
 // Values for LabelServerTypeLine.
 const (
 	ServerTypeLineCX  = "cx"

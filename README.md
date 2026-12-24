@@ -36,6 +36,9 @@ build a Hetzner node.
 - **Volume attachment limits.** Every instance type declares Hetzner's limit of 16 attached
   `csi.hetzner.cloud` volumes, so Karpenter never plans more volume-backed pods onto a new
   node than it can attach.
+- **Volume-ready nodes.** An optional startup taint keeps pods off a new node until the Hetzner
+  CSI driver has registered there. See
+  [docs/troubleshooting.md](docs/troubleshooting.md#pods-with-a-volume-fail-to-attach-on-a-new-node).
 - **Per-NodeClaim bootstrap tokens** with a short TTL, garbage-collected with their
   NodeClaim.
 - **Ownership by label.** Every server carries `karpenter.sh/managed-by: <clusterName>`, and

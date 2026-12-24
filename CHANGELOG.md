@@ -7,6 +7,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- A NodePool can declare the startup taint `karpenter.itsh.dev/csi-not-ready`, which keeps pods
+  off a new node until `csi.hetzner.cloud` has registered there. The provider removes the taint
+  once the driver is listed in the node's CSINode. Declare it only after upgrading, and expect
+  the NodePool's existing nodes to drift. See
+  [docs/troubleshooting.md](docs/troubleshooting.md#pods-with-a-volume-fail-to-attach-on-a-new-node).
+
 ## [0.4.1] - 2026-12-01
 
 ### Fixed

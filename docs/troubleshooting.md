@@ -70,6 +70,44 @@ rejected before any node is considered.
 **Fix.** This provider puts that key on every offering, so it works out of the box. If you
 override requirements on the NodePool template, do not drop it.
 
+## Pods with a volume fail to attach on a new node
+
+**Symptom.** A pod with a volume lands on a node that has just joined and fails with
+`CSINode <node> does not contain driver csi.hetzner.cloud`. It recovers after a delay, but a
+single-replica workload moved off a node Karpenter is replacing is down for that long.
+
+**Cause.** The node accepts pods once its CNI is up, while the CSI driver registers only after
+its image is pulled and its pod runs. Karpenter counts the replacement as initialized in that
+gap and starts draining the old node.
+
+**Fix.** Declare this startup taint on the NodePool:
+
+```yaml
+apiVersion: karpenter.sh/v1
+kind: NodePool
+spec:
+  template:
+    spec:
+      startupTaints:
+        - key: karpenter.itsh.dev/csi-not-ready
+          effect: NoSchedule
+```
+
+The provider removes the taint once the node's CSINode lists `csi.hetzner.cloud`. Until then
+only pods that tolerate it are scheduled there, and Karpenter does not count the node as
+initialized, so it does not drain the node being replaced.
+
+Before declaring it:
+
+- **Upgrade the provider first.** Versions up to 0.4.1 never remove the taint, so new nodes stay
+  tainted. The same happens in a cluster without the CSI driver.
+- **The CSI node DaemonSet must tolerate the taint**, or the driver never starts and the taint
+  never clears. The official `hcloud-csi` chart tolerates every `NoSchedule` taint by default;
+  setting `node.tolerations` replaces that default. The CNI's DaemonSet must tolerate it too.
+- **Other DaemonSets** without a matching toleration start on the node only once the taint clears.
+- **Existing nodes drift.** Startup taints are part of the NodePool hash, so adding one replaces
+  the NodePool's nodes, paced by its disruption budgets.
+
 ## Nodes join but pods land before Karpenter has labelled them
 
 **Symptom.** Bin-packing decisions look wrong for the first few seconds of a node's life.

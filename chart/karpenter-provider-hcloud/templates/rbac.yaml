@@ -38,6 +38,16 @@ rules:
     resources: [nodeclaims]
     verbs: [get, list, watch, patch]
 
+  # The CSI startup taint: CSINodes are watched for the driver registering, and
+  # the patch on nodes takes the taint off. The CSINode informer starts even if
+  # no NodePool declares the taint, so the read is not optional.
+  - apiGroups: [storage.k8s.io]
+    resources: [csinodes]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [patch]
+
   # This provider's own NodeClass.
   #
   # patch on the main resource covers the termination finalizer as well: the

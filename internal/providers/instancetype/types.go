@@ -26,10 +26,7 @@ const HoursPerMonth = 730
 // Hetzner attaches at most 16 volumes to a server of any type, which is also
 // what the CSI driver reports in every node's CSINode. Declared per instance
 // type so a NodeClaim is never planned with more volumes than its node takes.
-const (
-	csiDriver           = "csi.hetzner.cloud"
-	maxVolumesPerServer = 16
-)
+const maxVolumesPerServer = 16
 
 // Options tunes catalog construction.
 type Options struct {
@@ -168,7 +165,7 @@ func newInstanceType(
 		Overhead:               Overhead(&nodeClass.Spec.Kubelet, capacity),
 		Offerings:              offerings,
 		Requirements:           instanceTypeRequirements(st, keys(regions)),
-		VolumeAttachmentLimits: map[string]int{csiDriver: maxVolumesPerServer},
+		VolumeAttachmentLimits: map[string]int{v1alpha1.CSIDriver: maxVolumesPerServer},
 	}
 }
 

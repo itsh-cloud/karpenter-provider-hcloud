@@ -33,8 +33,8 @@ func TestNewControllersDoesNotPanic(t *testing.T) {
 		nil, nil, nil,
 		nil, "test-cluster",
 	)
-	if len(got) != 4 {
-		t.Errorf("NewControllers returned %d controllers, want 4", len(got))
+	if len(got) != 5 {
+		t.Errorf("NewControllers returned %d controllers, want 5", len(got))
 	}
 }
 

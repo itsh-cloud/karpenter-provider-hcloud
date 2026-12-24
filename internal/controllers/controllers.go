@@ -11,6 +11,7 @@ import (
 	"sigs.k8s.io/karpenter/pkg/events"
 
 	"github.com/itsh-cloud/karpenter-provider-hcloud/api/v1alpha1"
+	"github.com/itsh-cloud/karpenter-provider-hcloud/internal/controllers/csitaint"
 	"github.com/itsh-cloud/karpenter-provider-hcloud/internal/controllers/instancegc"
 	"github.com/itsh-cloud/karpenter-provider-hcloud/internal/controllers/nodeclass"
 	nodeclasshash "github.com/itsh-cloud/karpenter-provider-hcloud/internal/controllers/nodeclass/hash"
@@ -60,6 +61,7 @@ func NewControllers(
 		// Core reaps NodeClaims whose instance is gone, never the reverse, so
 		// this side is the provider's to ship.
 		instancegc.NewController(clk, kubeClient, instances, clusterName),
+		csitaint.NewController(kubeClient),
 		// Observability only: condition metrics and an event per transition,
 		// never a write to the API, so its ten-second requeue is a metric
 		// refresh rather than status churn. Registered here because core only
